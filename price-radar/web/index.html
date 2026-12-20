@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PriceRadar · 电商价格采集与对比</title>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<div class="glow glow-a"></div>
+<div class="glow glow-b"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+        <circle cx="12" cy="12" r="9" opacity="0.35"/>
+        <circle cx="12" cy="12" r="5" opacity="0.6"/>
+        <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/>
+        <path d="M12 12 L19 7.4"/>
+      </svg>
+    </span>
+    <div>
+      <h1>PriceRadar <em>价格雷达</em></h1>
+      <p>多平台采集 · 清洗去重 · 横向对比 · 性价比评分</p>
+    </div>
+  </div>
+  <div class="topbar-meta">
+    <span class="chip" id="modeChip"><i class="dot"></i>正在连接采集服务</span>
+    <span class="chip mono" id="elapsedChip">—</span>
+    <a class="chip ghost" href="#arch">架构说明</a>
+  </div>
+</header>
+
+<main>
+  <section class="panel deck">
+    <div class="deck-head">
+      <div>
+        <h2>采集控制台</h2>
+        <p>输入关键词 → 点击运行 → 服务端现场执行 <code>priceradar.pipeline.collect()</code>，清洗、评分、作图一次完成。</p>
+      </div>
+      <span class="badge-live" id="engineBadge">引擎空闲</span>
+    </div>
+
+    <form id="searchForm" class="deck-grid" autocomplete="off">
+      <label class="field grow">
+        <span>搜索关键词</span>
+        <input id="keyword" name="keyword" value="机械键盘" placeholder="例如：机械键盘 / 降噪耳机 / 跑鞋" />
+      </label>
+
+      <div class="field">
+        <span>采集平台</span>
+        <div class="toggles" id="platformToggles">
+          <button type="button" class="chip active" data-platform="jd"><i class="p-dot jd"></i>京东</button>
+          <button type="button" class="chip active" data-platform="tb"><i class="p-dot tb"></i>淘宝</button>
+          <button type="button" class="chip active" data-platform="pdd"><i class="p-dot pdd"></i>拼多多</button>
+        </div>
+      </div>
+
+      <label class="field narrow">
+        <span>采集条数</span>
+        <select id="limit">
+          <option value="12">12 条</option>
+          <option value="18">18 条</option>
+          <option value="24" selected>24 条</option>
+          <option value="36">36 条</option>
+        </select>
+      </label>
+
+      <label class="field narrow">
+        <span>数据源</span>
+        <select id="source">
+          <option value="demo" selected>演示源（离线）</option>
+          <option value="live">真实平台（需 Cookie）</option>
+        </select>
+      </label>
+
+      <button class="run-btn" id="runBtn" type="submit">
+        <span class="run-icon">▶</span>
+        <span class="run-label">现场运行脚本</span>
+      </button>
+    </form>
+
+    <div class="deck-foot">
+      <div class="quick" id="quickKeywords">
+        <span>示例关键词</span>
+        <button type="button" data-kw="机械键盘">机械键盘</button>
+        <button type="button" data-kw="降噪耳机">降噪耳机</button>
+        <button type="button" data-kw="跑鞋">跑鞋</button>
+        <button type="button" data-kw="咖啡">咖啡</button>
+        <button type="button" data-kw="手机">手机</button>
+      </div>
+      <div class="cmd" id="cmdLine">python cli.py search "机械键盘" --source demo</div>
+    </div>
+  </section>
+
+  <section class="kpis" id="kpis"></section>
+
+  <section class="split">
+    <section class="panel" id="samplePanel">
+      <div class="panel-head">
+        <div>
+          <h2>数据示例 · 原始抓取记录</h2>
+          <p class="sub">每个平台返回的字段口径不同，统一映射为「名称 / 到手价 / 销量 / 店铺评分 / 链接」。</p>
+        </div>
+        <button class="ghost-btn" id="toggleSample" type="button">查看清洗后</button>
+      </div>
+      <div class="table-wrap compact" id="sampleTable"></div>
+    </section>
+
+    <section class="panel" id="cleanPanel">
+      <div class="panel-head">
+        <div>
+          <h2>清洗漏斗</h2>
+          <p class="sub">无效记录剔除 → 同平台重复投放去重 → 跨平台同款归组。</p>
+        </div>
+        <span class="chip mono" id="cleanRate">—</span>
+      </div>
+      <div class="funnel" id="funnel"></div>
+      <div class="clean-notes" id="cleanNotes"></div>
+    </section>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>商品横向对比</h2>
+        <p class="sub">默认按到手价升序；点击表头可切换排序，点击行可在趋势图中高亮该商品。</p>
+      </div>
+      <div class="legend" id="tableLegend"></div>
+    </div>
+    <div class="platform-strip" id="platformStrip"></div>
+    <div class="table-wrap">
+      <table class="grid" id="productTable"></table>
+    </div>
+  </section>
+
+  <section class="insights" id="insights"></section>
+
+  <section class="charts">
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>价格趋势 · 近 30 天</h2>
+          <p class="sub">市场最低价 / 中位价 / 最高价，以及点击对比的精选商品价格曲线。</p>
+        </div>
+        <div class="legend" id="trendLegend"></div>
+      </div>
+      <div class="chart" id="trendChart"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>性价比象限</h2>
+          <p class="sub">横轴到手价，纵轴销量（对数），气泡大小与颜色表示综合价值分与平台。</p>
+        </div>
+        <div class="legend" id="scatterLegend"></div>
+      </div>
+      <div class="chart" id="scatterChart"></div>
+    </section>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>同款跨平台比价</h2>
+        <p class="sub">品牌 + 型号一致的报价归为一组，直接标出同款最低价与价差。</p>
+      </div>
+      <span class="chip mono" id="groupCount">—</span>
+    </div>
+    <div class="groups" id="groups"></div>
+  </section>
+
+  <section class="panel arch" id="arch">
+    <div class="panel-head">
+      <div>
+        <h2>整体架构设计</h2>
+        <p class="sub">采集层可插拔、分析层无状态、渲染层双出口（终端 + 网页），三者共用同一份数据载荷。</p>
+      </div>
+      <span class="chip mono">Python 3 · 仅标准库</span>
+    </div>
+
+    <div class="flow">
+      <div class="flow-step">
+        <span class="step-no">01</span>
+        <h3>关键词 &amp; 平台</h3>
+        <p>CLI 参数 / Web 表单 → FetchQuery(keyword, limit)</p>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">
+        <span class="step-no">02</span>
+        <h3>采集适配器</h3>
+        <p>JDAdapter / TaobaoAdapter / PDDAdapter / DemoAdapter 统一 search() 契约</p>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">
+        <span class="step-no">03</span>
+        <h3>清洗去重</h3>
+        <p>有效性校验 → 标题指纹查重 → 品牌+型号归组</p>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">
+        <span class="step-no">04</span>
+        <h3>分析与评分</h3>
+        <p>价格/销量/口碑/稳定性加权 → 推荐标注 + 趋势聚合</p>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">
+        <span class="step-no">05</span>
+        <h3>双端渲染</h3>
+        <p>终端表格 / JSON / CSV / Markdown + 交互式网页</p>
+      </div>
+    </div>
+
+    <div class="arch-grid">
+      <article>
+        <h3>数据获取核心逻辑</h3>
+        <ul>
+          <li><b>统一模型</b>：所有平台映射到 <code>Product</code>，到手价口径一致，采集层可替换。</li>
+          <li><b>礼貌抓取</b>：令牌桶限速（默认 1 次/秒）、指数退避重试、随机 UA 轮换。</li>
+          <li><b>风控处理</b>：登录 Cookie 走环境变量注入；403/429 与验证码页直接抛 <code>FetchError</code> 降级，不硬刷。</li>
+          <li><b>可复现</b>：演示源由「关键词 → SHA1 → 确定性随机」生成，同一关键词结果稳定，便于回归与演示。</li>
+        </ul>
+      </article>
+      <article>
+        <h3>清洗与对比规则</h3>
+        <ul>
+          <li><b>有效性</b>：价格为 0、标题为空、评分越界的记录直接剔除。</li>
+          <li><b>重复投放</b>：去掉【】营销词与标点后生成标题指纹，同平台 + 同指纹 + 同价视为重复。</li>
+          <li><b>同款归组</b>：品牌 + 型号相同、平台不同的记录不打散，保留全部报价并标注最低价。</li>
+          <li><b>排序</b>：清洗后按价格升序编号，价格分位与中位价差同步计算。</li>
+        </ul>
+      </article>
+      <article>
+        <h3>可视化方案</h3>
+        <ul>
+          <li><b>对比表</b>：价格相对条形 + 30 天迷你走势 + 推荐标签，一屏完成选品判断。</li>
+          <li><b>趋势图</b>：SVG 折线 + 悬停十字准星，可点选商品叠加对比。</li>
+          <li><b>象限图</b>：价格 × 销量（对数）散点，气泡大小表示综合价值分，快速定位「低价高销」。</li>
+          <li><b>零依赖</b>：全部图表手写 SVG，无 CDN，离线打开也能渲染。</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <section class="panel usage">
+    <div class="panel-head">
+      <div>
+        <h2>命令行用法</h2>
+        <p class="sub">网页与终端共用同一套采集 / 分析代码，结果一致。</p>
+      </div>
+      <button class="ghost-btn" id="copyCmd" type="button">复制命令</button>
+    </div>
+    <pre class="code" id="usageCode">python cli.py search "机械键盘" --limit 24
+python cli.py search "降噪耳机" --platforms jd,tb --limit 30 --json out.json
+python cli.py search "机械键盘" --md report.md --csv rows.csv
+python cli.py serve --port 8770          # 启动本页面 + 采集 API
+python cli.py build-web                  # 重新生成页面初始化示例</pre>
+  </section>
+</main>
+
+<footer>
+  <span>PriceRadar v1.0.0</span>
+  <span>演示源为确定性仿真数据；真实采集需配置各平台 Cookie 并遵守平台规则与 robots 协议。</span>
+</footer>
+
+<div class="tooltip" id="tooltip"></div>
+<div class="toast" id="toast"></div>
+
+<script src="sample-data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
